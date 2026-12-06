@@ -4,7 +4,7 @@
     <title>Diun Dash</title>
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
-    <meta name="viewport" content="width=device-width, shrink-to-fit=0,initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#000000">
@@ -145,8 +145,8 @@
                 box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
                 overflow: hidden;
             }
-            tbody tr[data-status="new"] { border-left-color: #38bdf8; border-color: #344453; border-left-color: #38bdf8; }
-            tbody tr[data-status="update"] { border-left-color: #e4a64c; border-color: #4a4134; border-left-color: #e4a64c; }
+            tbody tr[data-status="new"] { border-color: #344453; border-left-color: #38bdf8; }
+            tbody tr[data-status="update"] { border-color: #4a4134; border-left-color: #e4a64c; }
             tbody td:nth-child(1) .mobile-card-header {
                 display: flex; align-items: flex-start; justify-content: space-between;
                 gap: 12px; min-width: 0; padding: 14px 12px 12px;
@@ -188,7 +188,6 @@
             }
             tbody td:nth-child(1)::before, tbody td:nth-child(1) .desktop-hostname { display: none; }
             tbody td:nth-child(2), tbody td:nth-child(5) { display: none; }
-            tbody td:nth-child(3) { border-top: 1px solid #35424e; }
             tbody td {
                 display: block;
                 padding: 11px 12px;
@@ -211,10 +210,8 @@
             tbody td a { overflow-wrap: anywhere; word-break: normal; }
             tbody tr:hover { background-color: #2c2c2c; }
             tbody td:nth-child(1)::before { content: "Hostname"; }
-            tbody td:nth-child(2)::before { content: "Image Name"; }
             tbody td:nth-child(3)::before { content: "Image Tag"; }
             tbody td:nth-child(4)::before { content: "Digest"; }
-            tbody td:nth-child(5)::before { content: "Status"; }
             tbody td:nth-child(6)::before { content: "Provider"; }
             tbody td:nth-child(7)::before { content: "Hub Link"; }
             tbody td:nth-child(8)::before { content: "Created At"; }
@@ -232,7 +229,7 @@
         <button id="fix-all-btn" class="fix-all-button">Fix All</button>
         {% endif %}
     </div>
-    <div class="mobile-controls" aria-label="Filtres et tri">
+    <div class="mobile-controls" aria-label="Filter and sort">
         <div class="mobile-control-group">
             <label for="mobile-filter-field">Filter</label>
             <div class="mobile-control-row">
@@ -294,7 +291,7 @@
         <tbody>
             {% for update in updates %}
             <tr data-status="{{ update.status|lower }}">
-                <td><span class="desktop-hostname">{{ update.hostname }}</span>
+                <td data-value="{{ update.hostname }}"><span class="desktop-hostname">{{ update.hostname }}</span>
                     <div class="mobile-card-header">
                         <div class="mobile-card-title">
                             <div class="mobile-card-name">{{ update.image_name }}</div>
