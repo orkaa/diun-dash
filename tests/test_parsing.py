@@ -112,6 +112,51 @@ class TestParseImageData:
         assert result.image_name == "docker.io/crazymax/diun"
         assert result.image_tag == "latest"
 
+    def test_parse_created_with_offset_converts_to_utc(self):
+        """Test that a created timestamp with a UTC offset is converted to UTC."""
+        webhook_data = WebhookData(
+            hostname="testserver",
+            status="new",
+            provider="docker",
+            image="nginx:alpine",
+            digest="sha256:abcd1234",
+            created="2025-01-01T10:00:00+02:00"
+        )
+
+        result = webhook_data.to_update_data()
+
+        assert result.image_created_at == datetime(2025, 1, 1, 8, 0, 0)
+
+    def test_parse_created_without_offset_assumed_utc(self):
+        """Test that a created timestamp without an offset is kept as-is (assumed UTC)."""
+        webhook_data = WebhookData(
+            hostname="testserver",
+            status="new",
+            provider="docker",
+            image="nginx:alpine",
+            digest="sha256:abcd1234",
+            created="2025-01-01T10:00:00"
+        )
+
+        result = webhook_data.to_update_data()
+
+        assert result.image_created_at == datetime(2025, 1, 1, 10, 0, 0)
+
+    def test_parse_created_out_of_range_after_utc_conversion(self):
+        """Test that a created timestamp that overflows when converted to UTC is treated as unknown."""
+        webhook_data = WebhookData(
+            hostname="testserver",
+            status="new",
+            provider="docker",
+            image="nginx:alpine",
+            digest="sha256:abcd1234",
+            created="0001-01-01T00:00:00+02:00"
+        )
+
+        result = webhook_data.to_update_data()
+
+        assert result.image_created_at is None
+
     def test_parse_with_optional_fields_none(self):
         """Test parsing when optional fields are None."""
         webhook_data = WebhookData(

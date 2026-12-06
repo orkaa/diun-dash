@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, UTC
 
 class WebhookData(BaseModel):
     """API input validation model"""
@@ -26,8 +26,11 @@ class WebhookData(BaseModel):
         image_tag = image_parts[1] if len(image_parts) > 1 else "latest"
 
         try:
-            image_created_at = datetime.fromisoformat(self.created.replace('Z', '+00:00')).replace(tzinfo=None)
-        except (ValueError, AttributeError):
+            image_created_at = datetime.fromisoformat(self.created.replace('Z', '+00:00'))
+            # Store as naive UTC. Anything without an offset is assumed to be UTC
+            if image_created_at.tzinfo is not None:
+                image_created_at = image_created_at.astimezone(UTC).replace(tzinfo=None)
+        except (ValueError, AttributeError, OverflowError):
             image_created_at = None
 
         return DiunUpdateData(
