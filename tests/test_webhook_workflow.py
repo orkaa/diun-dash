@@ -180,7 +180,59 @@ class TestWebhookWorkflow:
         assert record.hostname == "server1"  # Same server
         assert record.image_tag == "latest"
         assert record.digest == "sha256:second456"
-        
+
+        db.close()
+
+    def test_webhook_older_image_out_of_order_does_not_replace(self, test_client, test_db, set_webhook_token):
+        """Test that an older image webhook arriving after a newer one is ignored."""
+        TestSessionLocal, test_engine = test_db
+        db = TestSessionLocal()
+
+        # Send webhook for the newer image first
+        newer_webhook = {
+            "hostname": "server1",
+            "status": "new",
+            "provider": "docker",
+            "image": "nginx:1.27",
+            "digest": "sha256:newer123",
+            "created": "2025-01-02T10:00:00Z"
+        }
+
+        response1 = test_client.post(
+            "/webhook",
+            json=newer_webhook,
+            headers={"Authorization": "test-webhook-token"}
+        )
+        assert response1.status_code == 200
+
+        # Send webhook for an older image - should be ignored
+        older_webhook = {
+            "hostname": "server1",
+            "status": "new",
+            "provider": "docker",
+            "image": "nginx:1.25",
+            "digest": "sha256:older456",
+            "created": "2025-01-01T10:00:00Z"
+        }
+
+        response2 = test_client.post(
+            "/webhook",
+            json=older_webhook,
+            headers={"Authorization": "test-webhook-token"}
+        )
+        assert response2.status_code == 200
+
+        # Should still have only the newer nginx record for server1
+        server1_nginx_records = db.query(DiunUpdate).filter(
+            DiunUpdate.hostname == "server1",
+            DiunUpdate.image_name == "nginx"
+        ).all()
+        assert len(server1_nginx_records) == 1
+
+        record = server1_nginx_records[0]
+        assert record.image_tag == "1.27"
+        assert record.digest == "sha256:newer123"
+
         db.close()
 
     def test_webhook_different_servers_same_image_coexist(self, test_client, test_db, set_webhook_token):

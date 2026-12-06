@@ -228,10 +228,141 @@ class TestUpsertDiunUpdate:
         )
         
         result = upsert_diun_update(db, update_data)
-        
+
         assert result.hub_link is None
         assert result.hostname == "testserver"
-        
+
+        db.close()
+
+    def test_upsert_ignores_older_image_out_of_order(self, test_db):
+        """Test that an older image arriving after a newer one does not replace it."""
+        TestSessionLocal, test_engine = test_db
+        db = TestSessionLocal()
+
+        # Insert the newer image first
+        newer_data = DiunUpdateData(
+            hostname="server1",
+            status="new",
+            provider="docker",
+            image_name="nginx",
+            image_tag="1.27",
+            digest="sha256:newer_digest",
+            image_created_at="2025-01-02T10:00:00Z"
+        )
+        upsert_diun_update(db, newer_data)
+
+        # An older image arrives late - should be ignored
+        older_data = DiunUpdateData(
+            hostname="server1",
+            status="new",
+            provider="docker",
+            image_name="nginx",
+            image_tag="1.25",
+            digest="sha256:older_digest",
+            image_created_at="2025-01-01T10:00:00Z"
+        )
+        result = upsert_diun_update(db, older_data)
+
+        # The returned and stored record should still be the newer one
+        assert result.image_tag == "1.27"
+        records = db.query(DiunUpdate).all()
+        assert len(records) == 1
+        assert records[0].image_tag == "1.27"
+        assert records[0].digest == "sha256:newer_digest"
+
+        # A subsequent newer image should still replace it
+        newest_data = DiunUpdateData(
+            hostname="server1",
+            status="new",
+            provider="docker",
+            image_name="nginx",
+            image_tag="1.28",
+            digest="sha256:newest_digest",
+            image_created_at="2025-01-03T10:00:00Z"
+        )
+        upsert_diun_update(db, newest_data)
+
+        records = db.query(DiunUpdate).all()
+        assert len(records) == 1
+        assert records[0].image_tag == "1.28"
+        assert records[0].digest == "sha256:newest_digest"
+
+        db.close()
+
+    def test_upsert_replaces_when_created_at_equal(self, test_db):
+        """Test that a repeat notification with the same creation time still replaces the record."""
+        TestSessionLocal, test_engine = test_db
+        db = TestSessionLocal()
+
+        # Insert the first notification
+        first_data = DiunUpdateData(
+            hostname="server1",
+            status="new",
+            provider="docker",
+            image_name="nginx",
+            image_tag="1.27",
+            digest="sha256:same_digest",
+            image_created_at="2025-01-02T10:00:00Z"
+        )
+        upsert_diun_update(db, first_data)
+
+        # Repeat notification for the same image - should replace
+        repeat_data = DiunUpdateData(
+            hostname="server1",
+            status="update",
+            provider="docker",
+            image_name="nginx",
+            image_tag="1.27",
+            digest="sha256:same_digest",
+            image_created_at="2025-01-02T10:00:00Z"
+        )
+        upsert_diun_update(db, repeat_data)
+
+        records = db.query(DiunUpdate).all()
+        assert len(records) == 1
+        assert records[0].status == "update"
+
+        db.close()
+
+    def test_upsert_replaces_when_created_at_unknown(self, test_db):
+        """Test that records still replace each other when either creation time is unknown."""
+        TestSessionLocal, test_engine = test_db
+        db = TestSessionLocal()
+
+        # Insert a record with an unknown creation time
+        unknown_data = DiunUpdateData(
+            hostname="server1",
+            status="new",
+            provider="docker",
+            image_name="nginx",
+            image_tag="1.25",
+            digest="sha256:unknown_digest"
+        )
+        upsert_diun_update(db, unknown_data)
+
+        # A record with a known creation time should replace it
+        known_data = DiunUpdateData(
+            hostname="server1",
+            status="new",
+            provider="docker",
+            image_name="nginx",
+            image_tag="1.27",
+            digest="sha256:known_digest",
+            image_created_at="2025-01-02T10:00:00Z"
+        )
+        upsert_diun_update(db, known_data)
+
+        records = db.query(DiunUpdate).all()
+        assert len(records) == 1
+        assert records[0].digest == "sha256:known_digest"
+
+        # A record with an unknown creation time should replace a known one
+        upsert_diun_update(db, unknown_data)
+
+        records = db.query(DiunUpdate).all()
+        assert len(records) == 1
+        assert records[0].digest == "sha256:unknown_digest"
+
         db.close()
 
 

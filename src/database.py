@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, DateTime, UniqueConstraint
+from sqlalchemy import create_engine, Column, Integer, String, DateTime, UniqueConstraint, or_
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import sessionmaker, Session, declarative_base
 from .models import DiunUpdateData
@@ -35,9 +35,15 @@ def upsert_diun_update(db: Session, update_data: DiunUpdateData) -> DiunUpdate:
     Create or update a DIUN update record atomically using SQLite ON CONFLICT DO UPDATE,
     replacing any existing entry for the same hostname and image name combination.
 
+    An existing entry is only replaced if the incoming image is at least as new, or
+    either creation time is unknown, so older notifications arriving late are ignored.
+
     Args:
         db: Database session
         update_data: DiunUpdateData object with parsed image data
+
+    Returns:
+        The stored record, which is the existing one if the incoming update was older
     """
     stmt = sqlite_insert(DiunUpdate).values(
         hostname=update_data.hostname,
@@ -60,7 +66,13 @@ def upsert_diun_update(db: Session, update_data: DiunUpdateData) -> DiunUpdate:
             image_created_at=stmt.excluded.image_created_at,
             hub_link=stmt.excluded.hub_link,
             created_at=stmt.excluded.created_at,
-        )
+        ),
+        # Don't let an older image arriving out of order overwrite a newer one
+        where=or_(
+            DiunUpdate.image_created_at.is_(None),
+            stmt.excluded.image_created_at.is_(None),
+            stmt.excluded.image_created_at >= DiunUpdate.image_created_at,
+        ),
     )
     db.execute(stmt)
     db.commit()

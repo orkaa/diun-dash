@@ -78,7 +78,10 @@ async def receive_webhook(
     
     # Process the validated and parsed data
     update = upsert_diun_update(db, update_data)
-    logger.info(f"Successfully processed update for {update.image_name}:{update.image_tag}")
+    if update.digest != update_data.digest:
+        logger.info(f"Ignored older {update_data.image_name}:{update_data.image_tag}, keeping {update.image_tag}")
+    else:
+        logger.info(f"Successfully processed update for {update.image_name}:{update.image_tag}")
     return {"message": "Webhook received"}
 
 @app.delete("/updates/{update_id}")
